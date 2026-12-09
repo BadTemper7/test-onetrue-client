@@ -1,3 +1,4 @@
+import SecureFileLink from "../lib/SecureFileLink";
 import { useEffect, useMemo, useState } from "react";
 import {
   FiCheckCircle,
@@ -325,7 +326,8 @@ const BookingHistory = () => {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
-  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  const selectedBooking = bookings.find((booking) => booking.id === selectedBookingId) || null;
   const [paymentTypes, setPaymentTypes] = useState([]);
   const [paymentTypesLoaded, setPaymentTypesLoaded] = useState(false);
   const [modal, setModal] = useState("");
@@ -360,9 +362,14 @@ const BookingHistory = () => {
   }, [fetchBookings]);
 
   useEffect(() => {
-    const refresh = () => fetchBookings().catch(() => {});
+    let timer;
+    const refresh = (event) => {
+      if (!event.detail?.type?.startsWith("booking:")) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => fetchBookings({ silent: true }).catch(() => {}), 250);
+    };
     window.addEventListener("otli:realtime", refresh);
-    return () => window.removeEventListener("otli:realtime", refresh);
+    return () => { window.removeEventListener("otli:realtime", refresh); window.clearTimeout(timer); };
   }, [fetchBookings]);
 
   const filteredBookings = useMemo(() => {
@@ -393,7 +400,7 @@ const BookingHistory = () => {
   );
 
   const openModal = (type, booking) => {
-    setSelectedBooking(booking);
+    setSelectedBookingId(booking.id);
     setModal(type);
     setActionError("");
     setGateOut({ outDate: "", outTime: null });
@@ -410,7 +417,7 @@ const BookingHistory = () => {
   const closeModal = () => {
     if (submitting) return;
     setModal("");
-    setSelectedBooking(null);
+    setSelectedBookingId(null);
     setActionError("");
   };
 
@@ -637,6 +644,7 @@ const BookingHistory = () => {
                     <p className="font-semibold text-emerald-600">
                       {booking.bookingReference}
                     </p>
+                    <p className="text-xs font-semibold text-slate-600">{booking.yardName || (booking.status === "pending_admin_approval" ? "Awaiting admin yard assignment" : "No yard assigned")}</p>
                     <p className="text-xs text-slate-400">
                       {booking.shippingLine}
                     </p>
@@ -784,6 +792,7 @@ const BookingHistory = () => {
                   ["Record source", selectedBooking.recordSource === "legacy_migration" ? "Legacy migration" : "Client booking"],
                   ["Legacy registration", selectedBooking.legacyRegistrationNumber],
                   ["Historical date quality", selectedBooking.historicalGateInDateType],
+                  ["Yard", selectedBooking.yardName || (selectedBooking.status === "pending_admin_approval" ? "Awaiting admin yard assignment" : "No yard assigned")],
                   ["Shipping line", selectedBooking.shippingLine],
                   ["Driver", selectedBooking.driverName],
                   ["Truck plate", selectedBooking.truckPlateNumber],
@@ -1025,14 +1034,14 @@ const BookingHistory = () => {
                           </p>
                         )}
                         {selected.qrUrl && (
-                          <a
+                          <SecureFileLink
                             href={resolveFileUrl(selected.qrUrl)}
                             target="_blank"
                             rel="noreferrer"
                             className="mt-3 inline-flex rounded-lg bg-white px-3 py-2 text-xs font-black text-emerald-700"
                           >
                             View QR Code
-                          </a>
+                          </SecureFileLink>
                         )}
                       </div>
                     ) : null;

@@ -1,20 +1,23 @@
 import { create } from "zustand";
 import { api, getApiError } from "../lib/api";
 
+let fetchGeneration = 0;
+
 export const useBookingStore = create((set, get) => ({
   bookings: [],
   loading: false,
   submitting: false,
   error: "",
 
-  fetchBookings: async () => {
-    set({ loading: true, error: "" });
+  fetchBookings: async ({ silent = false } = {}) => {
+    const generation = ++fetchGeneration;
+    if (!silent) set({ loading: true, error: "" });
     try {
       const { data } = await api.get("/client/bookings");
-      set({ bookings: data.bookings || [], loading: false });
+      if (generation === fetchGeneration) set({ bookings: data.bookings || [], loading: false, error: "" });
       return data.bookings || [];
     } catch (error) {
-      set({ loading: false, error: getApiError(error) });
+      if (generation === fetchGeneration) set(silent ? { loading: false } : { loading: false, error: getApiError(error) });
       throw error;
     }
   },
@@ -28,8 +31,10 @@ export const useBookingStore = create((set, get) => ({
         payload,
         isMultipart ? { headers: { "Content-Type": "multipart/form-data" } } : undefined,
       );
+      ++fetchGeneration;
       set({
-        bookings: [data.booking, ...get().bookings],
+        bookings: [data.booking, ...get().bookings.filter((item) => item.id !== data.booking.id)],
+        loading: false,
         submitting: false,
       });
       return data;
@@ -46,7 +51,9 @@ export const useBookingStore = create((set, get) => ({
         `/client/bookings/${bookingId}/gate-out-request`,
         payload,
       );
+      ++fetchGeneration;
       set({
+        loading: false,
         bookings: get().bookings.map((item) =>
           item.id === bookingId ? data.booking : item,
         ),
@@ -66,7 +73,9 @@ export const useBookingStore = create((set, get) => ({
         `/client/bookings/${bookingId}/gate-out-reversal-request`,
         payload,
       );
+      ++fetchGeneration;
       set({
+        loading: false,
         bookings: get().bookings.map((item) =>
           item.id === bookingId ? data.booking : item,
         ),
@@ -93,7 +102,9 @@ export const useBookingStore = create((set, get) => ({
         `/client/bookings/${bookingId}/payment`,
         formData,
       );
+      ++fetchGeneration;
       set({
+        loading: false,
         bookings: get().bookings.map((item) =>
           item.id === bookingId ? data.booking : item,
         ),

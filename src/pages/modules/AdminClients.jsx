@@ -1,3 +1,4 @@
+import SecureFileLink from "../../lib/SecureFileLink";
 import { TableToolbar, TableSearchField } from "../../components/table/TableToolbar";
 import { useEffect, useMemo, useState } from "react";
 import Alert from "../../components/Alert"
@@ -377,7 +378,7 @@ const AdminClients = () => {
                     <div className="flex max-w-[240px] flex-wrap gap-2">
                       {(client.documents || []).length > 0 ? (
                         client.documents.map((doc) => (
-                          <a
+                          <SecureFileLink
                             key={doc.publicId}
                             className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50"
                             href={resolveFileUrl(doc.secureUrl || doc.url)}
@@ -385,7 +386,7 @@ const AdminClients = () => {
                             rel="noreferrer"
                           >
                             {doc.label}
-                          </a>
+                          </SecureFileLink>
                         ))
                       ) : (
                         <span className="text-xs font-bold text-slate-400">
@@ -572,7 +573,7 @@ const AdminClients = () => {
                 <div className="mt-4 flex flex-wrap gap-3">
                   {(selectedClient.documents || []).length > 0 ? (
                     selectedClient.documents.map((doc) => (
-                      <a
+                      <SecureFileLink
                         key={doc.publicId}
                         href={resolveFileUrl(doc.secureUrl || doc.url)}
                         target="_blank"
@@ -580,7 +581,7 @@ const AdminClients = () => {
                         className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-700 hover:bg-emerald-100"
                       >
                         View {doc.label}
-                      </a>
+                      </SecureFileLink>
                     ))
                   ) : (
                     <div className="rounded-2xl bg-slate-50 px-4 py-3 text-sm font-bold text-slate-500">

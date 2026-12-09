@@ -1,3 +1,4 @@
+import SecureFileLink from "../../lib/SecureFileLink";
 import { TableToolbar, TableSearchField, TableFilterButton } from "../../components/table/TableToolbar";
 import FilterDropdownPortal from "../../components/table/FilterDropdownPortal"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
@@ -1077,7 +1078,7 @@ const AdminBookingModule = ({ mode }) => {
                 <p className="mt-1 text-sm font-semibold text-slate-500">Review the files uploaded together with the client booking.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {(selectedBooking.documents || []).map((document, index) => (
-                    <a
+                    <SecureFileLink
                       key={`${document.url}-${index}`}
                       href={resolveFileUrl(document.secureUrl || document.url)}
                       target="_blank"
@@ -1086,7 +1087,7 @@ const AdminBookingModule = ({ mode }) => {
                     >
                       <div className="text-sm font-black text-slate-900">{document.label || "Document"}</div>
                       <div className="mt-1 truncate text-xs font-semibold text-slate-500">{document.fileName || `File ${index + 1}`}</div>
-                    </a>
+                    </SecureFileLink>
                   ))}
                   {(selectedBooking.documents || []).length === 0 && (
                     <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-700 sm:col-span-2">
@@ -1329,9 +1330,9 @@ const AdminBookingModule = ({ mode }) => {
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {(selectedBooking.paymentProofs || []).map((doc, index) => (
-                      <a key={`${doc.url}-${index}`} className="rounded-full bg-white px-3 py-1 text-xs font-black text-emerald-700 underline" href={resolveFileUrl(doc.secureUrl || doc.url)} target="_blank" rel="noreferrer">
+                      <SecureFileLink key={`${doc.url}-${index}`} className="rounded-full bg-white px-3 py-1 text-xs font-black text-emerald-700 underline" href={resolveFileUrl(doc.secureUrl || doc.url)} target="_blank" rel="noreferrer">
                         {doc.label || "Payment Proof"} {index + 1}
-                      </a>
+                      </SecureFileLink>
                     ))}
                   </div>
                 </div>
@@ -1519,9 +1520,9 @@ const BookingModuleViewSummary = ({ booking, section }) => {
           {(booking.paymentProofs || []).length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
               {(booking.paymentProofs || []).map((document, index) => (
-                <a key={`${document.url}-${index}`} href={resolveFileUrl(document.secureUrl || document.url)} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 underline">
+                <SecureFileLink key={`${document.url}-${index}`} href={resolveFileUrl(document.secureUrl || document.url)} target="_blank" rel="noreferrer" className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 underline">
                   {document.label || `Payment Proof ${index + 1}`}
-                </a>
+                </SecureFileLink>
               ))}
             </div>
           )}

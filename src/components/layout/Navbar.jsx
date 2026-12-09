@@ -1,6 +1,6 @@
 // components/layout/Navbar.jsx
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   FiBell,
@@ -21,7 +21,7 @@ import {
 
 import logo from "../../assets/logo.png";
 import { useAuthStore } from "../../stores/authStore";
-import { api, getApiError } from "../../lib/api";
+import { useNotificationFeed } from "../../hooks/useNotificationFeed";
 
 const formatNotificationTime = (value) => {
   const date = new Date(value);
@@ -68,7 +68,7 @@ const getNotificationTone = (notification) => {
   return { dot: "bg-sky-500", icon: "bg-sky-50 text-sky-700" };
 };
 
-const Navbar = () => {
+const Navbar = ({ connected = false }) => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -76,15 +76,12 @@ const Navbar = () => {
   const location = useLocation();
   const profileRef = useRef(null);
   const notificationRef = useRef(null);
-  const notificationIdsRef = useRef(new Set());
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notificationLoading, setNotificationLoading] = useState(true);
-  const [notificationError, setNotificationError] = useState("");
+  const { notifications, unreadCount, notificationLoading, notificationError, notificationToast,
+    dismissNotificationToast, loadNotifications, markNotificationRead, handleMarkAllRead } = useNotificationFeed({ userId: user?.id, portal: "client" });
 
   const navItems = [
     {
@@ -158,79 +155,12 @@ const Navbar = () => {
 
   const unreadLabel = useMemo(() => (unreadCount > 99 ? "99+" : String(unreadCount)), [unreadCount]);
 
-  const loadNotifications = useCallback(async ({ silent = false } = {}) => {
-    if (!user?.id) return;
-
-    if (!silent) setNotificationLoading(true);
-    setNotificationError("");
-
-    try {
-      const { data } = await api.get("/client/notifications?limit=40");
-      const items = Array.isArray(data.notifications) ? data.notifications : [];
-      setNotifications((current) => {
-        const mergedById = new Map(items.map((item) => [item.id, item]));
-        current.forEach((item) => {
-          if (!mergedById.has(item.id)) mergedById.set(item.id, item);
-        });
-        const merged = Array.from(mergedById.values())
-          .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-          .slice(0, 40);
-        notificationIdsRef.current = new Set(merged.map((item) => item.id));
-        return merged;
-      });
-      setUnreadCount(Number(data.unreadCount || 0));
-    } catch (error) {
-      setNotificationError(getApiError(error));
-    } finally {
-      if (!silent) setNotificationLoading(false);
-    }
-  }, [user?.id]);
-
-  const markNotificationRead = async (notification) => {
-    if (!notification || notification.isRead) return notification;
-
-    const optimistic = { ...notification, isRead: true, readAt: new Date().toISOString() };
-    setNotifications((current) => current.map((item) => item.id === notification.id ? optimistic : item));
-    setUnreadCount((current) => Math.max(current - 1, 0));
-
-    try {
-      const { data } = await api.patch(`/client/notifications/${notification.id}/read`);
-      if (data.notification) {
-        setNotifications((current) => current.map((item) => item.id === notification.id ? data.notification : item));
-        return data.notification;
-      }
-    } catch (error) {
-      setNotifications((current) => current.map((item) => item.id === notification.id ? notification : item));
-      setUnreadCount((current) => current + 1);
-      setNotificationError(getApiError(error));
-    }
-
-    return optimistic;
-  };
-
   const handleNotificationClick = async (notification) => {
-    await markNotificationRead(notification);
     setIsNotificationOpen(false);
+    dismissNotificationToast();
     const actionPath = String(notification?.actionPath || "").trim();
-    if (actionPath) navigate(actionPath);
-  };
-
-  const handleMarkAllRead = async () => {
-    if (unreadCount === 0) return;
-
-    const previousNotifications = notifications;
-    const previousUnreadCount = unreadCount;
-    const readAt = new Date().toISOString();
-    setNotifications((current) => current.map((item) => ({ ...item, isRead: true, readAt: item.readAt || readAt })));
-    setUnreadCount(0);
-
-    try {
-      await api.patch("/client/notifications/read-all");
-    } catch (error) {
-      setNotifications(previousNotifications);
-      setUnreadCount(previousUnreadCount);
-      setNotificationError(getApiError(error));
-    }
+    void markNotificationRead(notification);
+    if (actionPath.startsWith("/") && !actionPath.startsWith("//")) navigate(actionPath);
   };
 
   const handleLogout = () => {
@@ -264,44 +194,18 @@ const Navbar = () => {
     };
   }, []);
 
-  useEffect(() => {
-    loadNotifications();
-
-    const refreshSilently = () => loadNotifications({ silent: true });
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") refreshSilently();
-    };
-    const intervalId = window.setInterval(refreshSilently, 60000);
-
-    window.addEventListener("focus", refreshSilently);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      window.clearInterval(intervalId);
-      window.removeEventListener("focus", refreshSilently);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [loadNotifications]);
-
-  useEffect(() => {
-    const handleRealtimeNotification = (event) => {
-      const realtimeEvent = event?.detail;
-      if (realtimeEvent?.type !== "notification:created" || !realtimeEvent.payload) return;
-
-      const notification = realtimeEvent.payload;
-      if (notificationIdsRef.current.has(notification.id)) return;
-      notificationIdsRef.current.add(notification.id);
-      setNotifications((current) => [notification, ...current].slice(0, 40));
-      if (!notification.isRead) setUnreadCount((current) => current + 1);
-      setNotificationError("");
-    };
-
-    window.addEventListener("otli:realtime", handleRealtimeNotification);
-    return () => window.removeEventListener("otli:realtime", handleRealtimeNotification);
-  }, []);
-
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xl">
+      {notificationToast && (
+        <div role="status" className="fixed right-4 top-28 z-[80] flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xl">
+          <FiBell className="mt-1 shrink-0 text-emerald-700" />
+          <button type="button" className="min-w-0 flex-1 text-left" onClick={() => handleNotificationClick(notificationToast)}>
+            <p className="text-sm font-bold text-slate-900">{notificationToast.title}</p>
+            <p className="mt-1 text-xs text-slate-600">{notificationToast.bookingReference || notificationToast.message}</p>
+          </button>
+          <button type="button" aria-label="Dismiss notification" onClick={dismissNotificationToast}><FiX /></button>
+        </div>
+      )}
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Desktop and mobile navbar */}
         <div className="relative grid h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:h-28 xl:grid-cols-[minmax(240px,1fr)_auto_minmax(240px,1fr)]">
@@ -374,6 +278,7 @@ const Navbar = () => {
                   if (!isNotificationOpen) loadNotifications({ silent: notifications.length > 0 });
                 }}
                 aria-label={unreadCount > 0 ? `Open notifications, ${unreadCount} unread` : "Open notifications"}
+                title={connected ? "Realtime connected" : "Realtime unavailable; automatic sync enabled"}
                 aria-haspopup="dialog"
                 aria-expanded={isNotificationOpen}
                 className={[

@@ -68,7 +68,7 @@ const Home = () => {
 
   useEffect(() => {
     if (!isVerified) return undefined
-    const refresh = () => fetchBookings().catch(() => {})
+    const refresh = (event) => { if (event.detail?.type?.startsWith("booking:")) fetchBookings({ silent: true }).catch(() => {}) }
     window.addEventListener("otli:realtime", refresh)
     return () => window.removeEventListener("otli:realtime", refresh)
   }, [fetchBookings, isVerified])
