@@ -22,7 +22,7 @@ const bookingStatusesForInventory = [
 ]
 
 const statusLabel = {
-  approved_area_assigned: "Approved / Area Assigned",
+  approved_area_assigned: "Approved / Receiving Yard",
   gate_in_approved: "Gate-In Approved",
   stored_in_assigned_area: "Stored in Assigned Area",
   gate_out_requested: "Gate-Out Requested",

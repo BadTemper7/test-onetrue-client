@@ -1,3 +1,4 @@
+import { getSelectedYard } from "../lib/yardSelection";
 import { create } from "zustand";
 import { api, getApiError } from "../lib/api";
 
@@ -5,6 +6,8 @@ let fetchGeneration = 0;
 
 export const useBookingStore = create((set, get) => ({
   bookings: [],
+  summary: null,
+  recordLimit: 300,
   loading: false,
   submitting: false,
   error: "",
@@ -13,8 +16,9 @@ export const useBookingStore = create((set, get) => ({
     const generation = ++fetchGeneration;
     if (!silent) set({ loading: true, error: "" });
     try {
-      const { data } = await api.get("/client/bookings");
-      if (generation === fetchGeneration) set({ bookings: data.bookings || [], loading: false, error: "" });
+      const yardId = getSelectedYard();
+      const { data } = await api.get("/client/bookings", { params: yardId ? { yardId } : {} });
+      if (generation === fetchGeneration) set({ bookings: data.bookings || [], summary: data.summary || null, recordLimit: data.limit || 300, loading: false, error: "" });
       return data.bookings || [];
     } catch (error) {
       if (generation === fetchGeneration) set(silent ? { loading: false } : { loading: false, error: getApiError(error) });
@@ -33,7 +37,7 @@ export const useBookingStore = create((set, get) => ({
       );
       ++fetchGeneration;
       set({
-        bookings: [data.booking, ...get().bookings.filter((item) => item.id !== data.booking.id)],
+        bookings: getSelectedYard() && data.booking.yardId !== getSelectedYard() ? get().bookings : [data.booking, ...get().bookings.filter((item) => item.id !== data.booking.id)],
         loading: false,
         submitting: false,
       });

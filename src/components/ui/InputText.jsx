@@ -96,6 +96,9 @@ const InputText = ({
           <button
             type="button"
             onClick={onTogglePassword}
+            aria-label={type === "password" ? "Show password" : "Hide password"}
+            aria-pressed={type !== "password"}
+            disabled={disabled}
             className={`absolute ${error ? "right-10" : "right-3"} top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none`}
           >
             {type === "password" ? (

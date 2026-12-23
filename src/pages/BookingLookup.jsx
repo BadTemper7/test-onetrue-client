@@ -6,7 +6,7 @@ import { api, getApiError } from "../lib/api"
 
 const statusLabels = {
   pending_admin_approval: "Pending Admin Approval",
-  approved_area_assigned: "Approved / Area Assigned",
+  approved_area_assigned: "Approved / Receiving Yard",
   rejected: "Rejected",
   gate_in_approved: "Gate-In Approved",
   stored_in_assigned_area: "Stored in Assigned Area",

@@ -911,11 +911,11 @@ html {
   min-width: 0;
   min-height: 12rem;
   padding: 2.1rem 2.5rem 5.65rem;
-  border: 1px solid rgba(255,255,255,.1);
+  border: 1px solid var(--ot-line, #dce3eb);
   border-radius: 1.55rem;
-  background: linear-gradient(110deg, #101d70 0%, #132170 62%, #114177 100%);
-  box-shadow: 0 14px 35px rgba(15, 29, 115, .12);
-  color: #fff;
+  background: var(--ot-surface, #fff);
+  box-shadow: var(--ot-shadow, 0 1px 2px rgba(15,23,42,.05));
+  color: var(--ot-ink, #182338);
 }
 .otli-module-hero::before {
   content: "";
@@ -925,50 +925,50 @@ html {
   pointer-events: none;
   overflow: hidden;
   border-radius: inherit;
-  background: radial-gradient(circle at 95% 8%, rgba(66, 153, 225, .15), transparent 34%);
+  background: none;
 }
 .otli-module-hero > * { position: relative; z-index: 1; }
 .otli-module-hero :is(h1, h2) {
   margin-top: .42rem;
-  color: #fff !important;
-  font-size: clamp(1.6rem, 2.1vw, 2.35rem) !important;
+  color: var(--ot-ink, #182338);
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -.035em;
 }
 .otli-module-hero :is(p, .text-slate-500, .text-slate-400) {
-  color: #cbd5e1 !important;
+  color: var(--ot-muted, #536277);
   font-weight: 450;
 }
 .otli-module-hero .text-emerald-700, .otli-module-hero .text-violet-700 {
-  color: #9aefd0 !important;
+  color: var(--ot-primary, #087a55);
 }
 .otli-module-hero > div:first-child > div:first-child > div:first-child:is([class*="uppercase"], [class*="tracking-wide"]),
 .otli-module-hero > div:first-child > div:first-child > p:first-child:is([class*="uppercase"]) {
-  color: #9df5d6 !important;
+  color: var(--ot-primary, #087a55);
   font-size: .73rem;
   font-weight: 750;
   letter-spacing: .07em;
 }
 .otli-module-hero .btn-primary {
-  border: 1px solid rgba(255,255,255,.95);
-  background: #fff;
-  color: #111e6e;
-  box-shadow: 0 6px 19px rgba(0,0,0,.1);
-}
-.otli-module-hero .btn-primary:hover:not(:disabled) {
-  background: #e9f9f3;
-  box-shadow: 0 10px 24px rgba(0,0,0,.14);
-}
-.otli-module-hero .btn-secondary {
-  border-color: rgba(255,255,255,.24);
-  background: rgba(255,255,255,.1);
+  border: 1px solid var(--ot-primary, #087a55);
+  background: var(--ot-primary, #087a55);
   color: #fff;
   box-shadow: none;
 }
+.otli-module-hero .btn-primary:hover:not(:disabled) {
+  background: var(--ot-primary-hover, #056344);
+  box-shadow: none;
+}
+.otli-module-hero .btn-secondary {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: var(--ot-ink, #182338);
+  box-shadow: none;
+}
 .otli-module-hero .btn-secondary:hover:not(:disabled) {
-  border-color: rgba(255,255,255,.45);
-  background: rgba(255,255,255,.18);
+  border-color: #aab9c8;
+  background: #f1f5f9;
   box-shadow: none;
 }
 /* Other controls, such as Table / Calendar tabs, retain their own selected state. */
@@ -1016,7 +1016,7 @@ html {
 .otli-module-frame > :not(.otli-module-hero):not(.otli-module-kpis):last-child {
   margin-top: 1rem;
 }
-/* Read-only and settings screens still use the shared navy page header. */
+/* Read-only and settings screens use the shared light page header. */
 .otli-module-hero.otli-module-standalone {
   display: block;
   min-height: 8.75rem;
@@ -1024,8 +1024,8 @@ html {
 }
 .otli-module-hero.otli-module-standalone > * { max-width: 100%; }
 .otli-module-hero.otli-module-standalone :is(.bg-emerald-50, .bg-slate-50) {
-  background: rgba(255,255,255,.12) !important;
-  color: #b7f3da !important;
+  background: #e8f3ee;
+  color: var(--ot-positive, #166534);
 }
 /* Keep toolbar and dense tables visually aligned with Client Verification. */
 .otli-module-frame + .card,
@@ -1043,7 +1043,7 @@ html {
   .otli-module-hero--plain, .otli-module-hero.otli-module-standalone {
     padding-bottom: 1.5rem;
   }
-  .otli-module-hero :is(h1,h2) { font-size: 1.65rem !important; }
+  .otli-module-hero :is(h1,h2) { font-size: 1.65rem; }
   .otli-module-hero .btn-primary, .otli-module-hero .btn-secondary { max-width: 100%; }
   .otli-module-kpis {
     margin: -2.65rem .65rem 0 !important;
@@ -1121,29 +1121,30 @@ html {
 .otli-tracking-switch {
   flex: 1 1 auto;
   min-width: 0;
-  border: 1px solid rgba(255,255,255,.35) !important;
-  background: rgba(255,255,255,.13) !important;
+  border: 1px solid var(--ot-line, #dce3eb);
+  background: #edf1f5;
   box-shadow: inset 0 1px 2px rgba(0,0,0,.08);
 }
 .otli-module-hero .otli-tracking-switch > button {
   min-width: 0;
-  color: #e0eaff !important;
+  color: var(--ot-muted, #536277);
   border: 1px solid transparent;
   text-shadow: none;
   transition: background .16s ease, color .16s ease, box-shadow .16s ease;
 }
 .otli-module-hero .otli-tracking-switch > button:hover:not([aria-pressed="true"]) {
-  background: rgba(255,255,255,.13);
-  color: #fff !important;
+  background: #e1e8ee;
+  color: var(--ot-ink, #182338);
 }
 .otli-module-hero .otli-tracking-switch > button[aria-pressed="true"] {
-  background: #fff !important;
-  color: #13236e !important;
-  box-shadow: 0 3px 8px rgba(6,20,59,.16), 0 0 0 1px rgba(255,255,255,.5);
+  background: #fff;
+  color: var(--ot-primary, #087a55);
+  border-color: #b5d4c7;
+  box-shadow: var(--ot-shadow, 0 1px 2px rgba(15,23,42,.05));
 }
 .otli-module-hero .otli-tracking-switch > button:focus-visible,
 .otli-module-hero .otli-tracking-refresh:focus-visible {
-  outline: 3px solid #8df6d2;
+  outline: 2px solid var(--ot-focus, #087a55);
   outline-offset: 2px;
 }
 

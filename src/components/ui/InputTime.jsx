@@ -906,7 +906,7 @@ const InputTime = ({
               </div>
             </div>
           </div>,
-          document.body,
+          wrapperRef.current?.closest("dialog") || document.body,
         )}
       </div>
 

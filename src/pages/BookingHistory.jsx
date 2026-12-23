@@ -1,3 +1,6 @@
+import { Dialog, EmptyState, ErrorState, PageHeading } from "../components/ui/Enterprise";
+import { useSearchParams } from "react-router-dom";
+import { useAuthStore } from "../stores/authStore";
 import SecureFileLink from "../lib/SecureFileLink";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -315,6 +318,8 @@ const PaymentHistoryBreakdown = ({ booking, className = "" }) => {
 const BookingHistory = () => {
   const {
     bookings,
+    summary,
+    recordLimit,
     loading,
     submitting,
     error,
@@ -324,8 +329,15 @@ const BookingHistory = () => {
     submitPayment,
   } = useBookingStore();
 
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterStatus, setFilterStatus] = useState("all");
+  const [params,setParams] = useSearchParams();
+  const userId = useAuthStore(state=>state.user?.id);
+  const prefKey = `ot-client-records:${userId||"guest"}`;
+  const [preferences,setPreferences] = useState(()=>{try{return JSON.parse(sessionStorage.getItem(prefKey)||"{}");}catch{return {};}});
+  const searchTerm=preferences.search||"", filterStatus=preferences.status||"all", sort=preferences.sort||"recent";
+  const setSearchTerm=search=>setPreferences(p=>({...p,search}));const setFilterStatus=status=>setPreferences(p=>({...p,status}));
+  const visible=preferences.columns||{driver:true,inDate:true,outDate:true,billing:true};
+  const columnCount=4+Object.values(visible).filter(Boolean).length;
+  useEffect(()=>{try{sessionStorage.setItem(prefKey,JSON.stringify(preferences));}catch{}},[preferences,prefKey]);
   const [selectedBookingId, setSelectedBookingId] = useState(null);
   const selectedBooking = bookings.find((booking) => booking.id === selectedBookingId) || null;
   const [paymentTypes, setPaymentTypes] = useState([]);
@@ -364,7 +376,7 @@ const BookingHistory = () => {
   useEffect(() => {
     let timer;
     const refresh = (event) => {
-      if (!event.detail?.type?.startsWith("booking:")) return;
+      if (!event.detail?.type?.startsWith("booking:") && !event.detail?.type?.startsWith("yard:")) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => fetchBookings({ silent: true }).catch(() => {}), 250);
     };
@@ -374,7 +386,7 @@ const BookingHistory = () => {
 
   const filteredBookings = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    return bookings.filter((booking) => {
+    const matches = bookings.filter((booking) => {
       const matchesSearch =
         !term ||
         [
@@ -391,12 +403,13 @@ const BookingHistory = () => {
         filterStatus === "all" || booking.status === filterStatus;
       return matchesSearch && matchesStatus;
     });
-  }, [bookings, filterStatus, searchTerm]);
+    return matches.sort((a,b)=> sort === "container" ? String(a.containerNumber||"").localeCompare(String(b.containerNumber||"")) : sort === "status" ? (statusConfig[a.status]?.[0]||a.status||"").localeCompare(statusConfig[b.status]?.[0]||b.status||"") : sort === "arrival" ? (Date.parse(a.inDate||a.expectedArrivalDate)||0)-(Date.parse(b.inDate||b.expectedArrivalDate)||0) : 0);
+  }, [bookings, filterStatus, searchTerm, sort]);
 
   const bookingPagination = usePagination(
     filteredBookings,
     10,
-    `${searchTerm}|${filterStatus}`,
+    `${searchTerm}|${filterStatus}|${sort}`,
   );
 
   const openModal = (type, booking) => {
@@ -414,8 +427,16 @@ const BookingHistory = () => {
     });
   };
 
+  useEffect(()=>{
+    const id=params.get("booking"); if(!id||loading)return;
+    const booking=bookings.find(b=>b.id===id); if(!booking)return;
+    openModal("details",booking); const next=new URLSearchParams(params);next.delete("booking");setParams(next,{replace:true});
+  },[bookings,loading,params,setParams]);
+
   const closeModal = () => {
     if (submitting) return;
+    const dirty = (modal === "gateOut" && (gateOut.outDate||gateOut.outTime)) || (modal === "reversal" && reversalReason.trim()) || (modal === "payment" && (payment.paymentProof||payment.paymentReferenceNumber||payment.paymentRemarks));
+    if(dirty&&!window.confirm("Discard your unsaved changes?"))return;
     setModal("");
     setSelectedBookingId(null);
     setActionError("");
@@ -447,7 +468,7 @@ const BookingHistory = () => {
       await requestGateOut(selectedBooking.id, {
         outDate: combinedOutDate.toISOString(),
       });
-      closeModal();
+      setModal(""); setSelectedBookingId(null); setActionError("");
     } catch (requestError) {
       setActionError(getApiError(requestError));
     }
@@ -462,7 +483,7 @@ const BookingHistory = () => {
       await requestGateOutReversal(selectedBooking.id, {
         reason: reversalReason.trim(),
       });
-      closeModal();
+      setModal(""); setSelectedBookingId(null); setActionError("");
     } catch (requestError) {
       setActionError(getApiError(requestError));
     }
@@ -479,7 +500,7 @@ const BookingHistory = () => {
     }
     try {
       await submitPayment(selectedBooking.id, payment);
-      closeModal();
+      setModal(""); setSelectedBookingId(null); setActionError("");
     } catch (requestError) {
       setActionError(getApiError(requestError));
     }
@@ -578,22 +599,8 @@ const BookingHistory = () => {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-800">Booking history</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Track booking approval, yard storage, payment, and release status.
-          </p>
-        </div>
-        <button
-          onClick={() => fetchBookings().catch(() => {})}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
-        >
-          <FiRefreshCw className={loading ? "animate-spin" : ""} /> Refresh
-        </button>
-      </div>
-
+      <PageHeading title="My containers" description="Track booking approval, storage, billing and release status for your containers." actions={<button type="button" className="btn-secondary" onClick={()=>fetchBookings().catch(()=>{})} disabled={loading}><FiRefreshCw className={loading?"animate-spin":""}/>Refresh</button>}/>
+      {summary?.total>recordLimit&&<p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Showing the latest {recordLimit} of {summary.total.toLocaleString()} bookings in this yard. Search and sorting apply to the loaded records.</p>}
       {(error || actionError) && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {actionError || error}
@@ -618,26 +625,29 @@ const BookingHistory = () => {
               <option key={value} value={value}>{config[0]}</option>
             ))}
           </TableToolbarSelect>
+          <TableToolbarSelect value={sort} onChange={e=>setPreferences(p=>({...p,sort:e.target.value}))} label="Sort containers"><option value="recent">Newest first</option><option value="container">Container number A–Z</option><option value="status">Status A–Z</option><option value="arrival">Arrival date</option></TableToolbarSelect>
+          <details className="relative"><summary className="btn-secondary cursor-pointer">Columns</summary><div className="absolute right-0 top-full z-20 mt-2 w-48 rounded-lg border border-slate-200 bg-white p-3 shadow-lg space-y-2">{[["driver","Driver"],["inDate","Date in"],["outDate","Date out"],["billing","Billing"]].map(([key,label])=><label key={key} className="flex gap-2 text-sm"><input type="checkbox" checked={Boolean(visible[key])} onChange={e=>setPreferences(p=>({...p,columns:{...visible,[key]:e.target.checked}}))}/>{label}</label>)}</div></details>
+          <button type="button" className="btn-secondary" onClick={()=>setPreferences({})}>Reset filters</button>
         </TableToolbar>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="otli-data-table w-full min-w-[1050px] text-left text-sm">
+        <div className="overflow-x-auto ot-table-scroll">
+          <table className="otli-data-table w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3">Booking</th>
                 <th className="px-4 py-3">Container</th>
-                <th className="px-4 py-3">Driver</th>
-                <th className="px-4 py-3">Date in</th>
-                <th className="px-4 py-3">Date / Time out</th>
+                {visible.driver && <th className="px-4 py-3">Driver</th>}
+                {visible.inDate && <th className="px-4 py-3">Date in</th>}
+                {visible.outDate && <th className="px-4 py-3">Date / Time out</th>}
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Billing</th>
+                {visible.billing && <th className="px-4 py-3">Billing</th>}
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading && filteredBookings.length === 0 && <TableLoadingRow colSpan={8} rows={6} actionColumn label="Loading booking history" />}
+              {loading && filteredBookings.length === 0 && <TableLoadingRow colSpan={columnCount} rows={6} actionColumn label="Loading booking history" />}
               {bookingPagination.paginatedItems.map((booking) => (
                 <tr key={booking.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3">
@@ -659,24 +669,24 @@ const BookingHistory = () => {
                       {String(booking.containerType || "").replaceAll("_", " ")}
                     </p>
                   </td>
-                  <td className="px-4 py-3">
+                  {visible.driver && <td className="px-4 py-3">
                     <p className="text-slate-700">
                       {booking.driverName || "—"}
                     </p>
                     <p className="text-xs text-slate-500">
                       {booking.truckPlateNumber || "—"}
                     </p>
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
+                  </td>}
+                  {visible.inDate && <td className="px-4 py-3 text-slate-600">
                     {formatDate(booking.inDate || booking.expectedArrivalDate)}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
+                  </td>}
+                  {visible.outDate && <td className="px-4 py-3 text-slate-600">
                     {formatDateTime(booking.outDate)}
-                  </td>
+                  </td>}
                   <td className="px-4 py-3">
                     <StatusBadge booking={booking} />
                   </td>
-                  <td className="px-4 py-3">
+                  {visible.billing && <td className="px-4 py-3">
                     {booking.status === "approved_area_assigned" && booking.loloPaymentStage === "gate_out" ? (
                       <>
                         <p className="font-semibold text-blue-700">Deferred to Gate-Out</p>
@@ -695,7 +705,7 @@ const BookingHistory = () => {
                         </p>
                       </>
                     )}
-                  </td>
+                  </td>}
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -713,10 +723,10 @@ const BookingHistory = () => {
               {!loading && filteredBookings.length === 0 && (
                 <tr>
                   <td
-                    colSpan="8"
+                    colSpan={columnCount}
                     className="px-4 py-14 text-center text-slate-500"
                   >
-                    No bookings found.
+                    <EmptyState title="No matching containers" description="Try another search or select All Yards to include unassigned bookings." action={<button type="button" className="btn-secondary" onClick={()=>setPreferences({})}>Clear filters</button>}/> 
                   </td>
                 </tr>
               )}
@@ -727,35 +737,7 @@ const BookingHistory = () => {
       </div>
 
       {modal && selectedBooking && (
-        <div className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm">
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-slate-800">
-                  {modal === "gateOut"
-                    ? "Submit Date & Time Out"
-                    : modal === "payment"
-                      ? (selectedBooking.billingStage === "gate_in" ||
-                        selectedBooking.status === "approved_area_assigned") && selectedBooking.loloPaymentStage === "gate_in"
-                        ? "Pay Gate-In LOLO"
-                        : "Submit Gate-Out Payment"
-                      : modal === "reversal"
-                        ? "Request Gate-Out Reversal"
-                        : "Booking details"}
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  {selectedBooking.bookingReference} •{" "}
-                  {selectedBooking.containerNumber}
-                </p>
-              </div>
-              <button
-                onClick={closeModal}
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
-              >
-                <FiX />
-              </button>
-            </div>
-
+        <Dialog drawer={modal==="details"} busy={submitting} onClose={closeModal} title={modal==="gateOut"?"Submit Date & Time Out":modal==="payment"?"Submit payment":modal==="reversal"?"Request Gate-Out Reversal":"Container details"} description={`${selectedBooking.bookingReference} · ${selectedBooking.containerNumber}`}>
             {actionError && (
               <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                 {actionError}
@@ -827,6 +809,7 @@ const BookingHistory = () => {
                   className="sm:col-span-2"
                 />
                 <PaymentHistoryBreakdown booking={selectedBooking} className="sm:col-span-2" />
+                {selectedBooking.statusHistory?.length>0&&<section className="sm:col-span-2 ot-panel"><header className="ot-panel-head"><h2>Movement & status history</h2></header><ol className="p-4 divide-y divide-slate-100">{[...selectedBooking.statusHistory].reverse().map((event,index)=><li key={index} className="py-3 flex justify-between gap-2 text-sm"><span>{statusConfig[event.status]?.[0]||event.status||"Status updated"}</span><time className="text-xs text-slate-500">{formatDateTime(event.changedAt)}</time></li>)}</ol></section>}
               </div>
             )}
 
@@ -1131,8 +1114,7 @@ const BookingHistory = () => {
                 </Button>
               )}
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

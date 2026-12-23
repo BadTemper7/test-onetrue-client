@@ -161,6 +161,7 @@ api.interceptors.response.use(
       if (rejectedToken && activeToken && rejectedToken === activeToken) {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);
+        try { sessionStorage.setItem("ot-session-expired", "1"); } catch {}
         window.dispatchEvent(new CustomEvent("otli:unauthorized"));
       }
     }

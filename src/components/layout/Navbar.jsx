@@ -1,3 +1,6 @@
+import { Breadcrumbs, ModuleSearch } from "../ui/Enterprise";
+import { clientPages } from "../../design/navigation";
+import GlobalYardSelect from "./GlobalYardSelect";
 // components/layout/Navbar.jsx
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -68,7 +71,7 @@ const getNotificationTone = (notification) => {
   return { dot: "bg-sky-500", icon: "bg-sky-50 text-sky-700" };
 };
 
-const Navbar = ({ connected = false }) => {
+const Navbar = ({ connected = false, toggleSidebar, sidebarExpanded, headerRef }) => {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -77,48 +80,12 @@ const Navbar = ({ connected = false }) => {
   const profileRef = useRef(null);
   const notificationRef = useRef(null);
 
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const { notifications, unreadCount, notificationLoading, notificationError, notificationToast,
     dismissNotificationToast, loadNotifications, markNotificationRead, handleMarkAllRead } = useNotificationFeed({ userId: user?.id, portal: "client" });
 
-  const navItems = [
-    {
-      icon: FiHome,
-      label: "Home",
-      path: "/",
-    },
-    {
-      icon: FiBookOpen,
-      label: "Booking",
-      path: "/booking",
-    },
-    {
-      icon: FiDollarSign,
-      label: "Rates",
-      path: "/rates",
-    },
-    {
-      icon: FiLayers,
-      label: "Services",
-      path: "/services",
-    },
-    {
-      icon: FiInfo,
-      label: "About",
-      path: "/about",
-    },
-    {
-      icon: FiPhone,
-      label: "Contact",
-      path: "/contact",
-    },
-  ];
-
-  const visibleNavItems = navItems.filter(
-    (item) => !["/booking", "/rates"].includes(item.path) || isVerified,
-  );
+  const pages = clientPages(user);
 
   const profileMenuItems = [
     {
@@ -133,11 +100,12 @@ const Navbar = ({ connected = false }) => {
     },
     {
       icon: FiClock,
-      label: "Booking History",
+      label: "My containers",
       path: "/booking-history",
     },
   ];
 
+  const authorizedProfileItems = profileMenuItems.filter(item => item.path !== "/booking-history" || isVerified);
   const userInitials = (user?.name || "Client")
     .split(" ")
     .map((part) => part.charAt(0))
@@ -167,12 +135,10 @@ const Navbar = ({ connected = false }) => {
     logout();
     setIsProfileDropdownOpen(false);
     setIsNotificationOpen(false);
-    setIsMobileMenuOpen(false);
     navigate("/login", { replace: true });
   };
 
   useEffect(() => {
-    setIsMobileMenuOpen(false);
     setIsProfileDropdownOpen(false);
     setIsNotificationOpen(false);
   }, [location.pathname]);
@@ -195,9 +161,9 @@ const Navbar = ({ connected = false }) => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-xl">
+    <header className="ot-header" ref={headerRef}>
       {notificationToast && (
-        <div role="status" className="fixed right-4 top-28 z-[80] flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xl">
+        <div role="status" className="fixed right-4 top-20 z-[80] flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-xl">
           <FiBell className="mt-1 shrink-0 text-emerald-700" />
           <button type="button" className="min-w-0 flex-1 text-left" onClick={() => handleNotificationClick(notificationToast)}>
             <p className="text-sm font-bold text-slate-900">{notificationToast.title}</p>
@@ -206,67 +172,9 @@ const Navbar = ({ connected = false }) => {
           <button type="button" aria-label="Dismiss notification" onClick={dismissNotificationToast}><FiX /></button>
         </div>
       )}
-      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        {/* Desktop and mobile navbar */}
-        <div className="relative grid h-24 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:h-28 xl:grid-cols-[minmax(240px,1fr)_auto_minmax(240px,1fr)]">
-          {/* Left: brand */}
-          <div className="flex min-w-0 items-center justify-start gap-2 sm:gap-3">
-            <Link
-              to="/"
-              className="group flex h-16 w-28 shrink-0 items-center sm:h-20 sm:w-40 lg:h-24 lg:w-52"
-              aria-label="Go to homepage"
-            >
-              <img
-                src={logo}
-                alt="One True Logistics Inc."
-                className="h-full w-full object-contain object-left transition-transform duration-300 group-hover:scale-[1.02]"
-              />
-            </Link>
-
-          </div>
-
-          {/* Center: primary navigation */}
-          <nav
-            className="hidden items-center justify-self-center gap-1 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-1.5 shadow-sm xl:flex"
-            aria-label="Main navigation"
-          >
-            {visibleNavItems.map((item) => {
-              const active = isActive(item.path);
-              const Icon = item.icon;
-
-              return (
-                <Link
-                  key={item.path}
-                  to={item.path}
-                  className={[
-                    "group relative flex h-11 items-center gap-2 rounded-xl px-4",
-                    "text-sm font-semibold transition-all duration-200",
-                    active
-                      ? "bg-white text-emerald-700 shadow-sm ring-1 ring-slate-200/70"
-                      : "text-slate-500 hover:bg-white hover:text-emerald-700",
-                  ].join(" ")}
-                >
-                  <Icon
-                    className={[
-                      "h-[18px] w-[18px] transition-all duration-200",
-                      active
-                        ? "text-emerald-600"
-                        : "text-slate-400 group-hover:scale-110 group-hover:text-emerald-600",
-                    ].join(" ")}
-                  />
-
-                  <span>{item.label}</span>
-
-                  {active && (
-                    <span className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-emerald-600" />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right: notifications and account controls */}
-          <div className="flex min-w-0 items-center justify-end gap-2 sm:gap-3">
+      <div className="ot-header-inner">
+        <div className="ot-header-left"><button type="button" className="ot-icon-button" aria-label={sidebarExpanded ? "Collapse navigation" : "Expand navigation"} aria-controls="client-navigation" aria-expanded={sidebarExpanded} onClick={toggleSidebar}><FiMenu size={20}/></button><Breadcrumbs items={pages} root="Client"/></div>
+        <div className="ot-header-right"><GlobalYardSelect enabled={isVerified}/><ModuleSearch items={pages}/>
             {/* Notifications */}
             <div ref={notificationRef} className="relative">
               <button
@@ -274,15 +182,14 @@ const Navbar = ({ connected = false }) => {
                 onClick={() => {
                   setIsNotificationOpen((current) => !current);
                   setIsProfileDropdownOpen(false);
-                  setIsMobileMenuOpen(false);
-                  if (!isNotificationOpen) loadNotifications({ silent: notifications.length > 0 });
+                                if (!isNotificationOpen) loadNotifications({ silent: notifications.length > 0 });
                 }}
                 aria-label={unreadCount > 0 ? `Open notifications, ${unreadCount} unread` : "Open notifications"}
                 title={connected ? "Realtime connected" : "Realtime unavailable; automatic sync enabled"}
                 aria-haspopup="dialog"
                 aria-expanded={isNotificationOpen}
                 className={[
-                  "group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-white shadow-sm transition-all duration-200",
+                  "group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border bg-white shadow-sm transition-all duration-200",
                   isNotificationOpen
                     ? "border-emerald-300 bg-emerald-50 text-emerald-700 ring-4 ring-emerald-50"
                     : "border-slate-200 text-slate-500 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600 hover:shadow-md",
@@ -301,7 +208,7 @@ const Navbar = ({ connected = false }) => {
                 <div
                   role="dialog"
                   aria-label="Notifications"
-                  className="fixed inset-x-3 top-[6.75rem] z-[70] flex max-h-[calc(100dvh-7.5rem)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-300/50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[min(25rem,calc(100vw-2rem))] sm:max-h-[calc(100dvh-8rem)]"
+                  className="fixed inset-x-3 top-[4.5rem] z-[70] flex max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-300/50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[min(25rem,calc(100vw-2rem))] sm:max-h-[calc(100dvh-8rem)]"
                 >
                   <div className="shrink-0 border-b border-slate-100 bg-emerald-950 px-5 py-4 text-white">
                     <div className="flex items-start justify-between gap-4">
@@ -411,11 +318,10 @@ const Navbar = ({ connected = false }) => {
                 type="button"
                 onClick={() => {
                   setIsProfileDropdownOpen((current) => !current);
-                  setIsMobileMenuOpen(false);
-                  setIsNotificationOpen(false);
+                                setIsNotificationOpen(false);
                 }}
                 className={[
-                  "flex h-14 items-center gap-2 rounded-2xl border bg-white p-2",
+                  "flex h-10 items-center gap-2 rounded-lg border bg-white px-1.5",
                   "shadow-sm transition-all duration-200 sm:gap-3 sm:pr-3",
                   isProfileDropdownOpen
                     ? "border-emerald-300 ring-4 ring-emerald-50"
@@ -424,13 +330,13 @@ const Navbar = ({ connected = false }) => {
                 aria-haspopup="menu"
                 aria-expanded={isProfileDropdownOpen}
               >
-                <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-sm font-bold text-white shadow-md shadow-emerald-200">
+                <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-sm font-bold text-white shadow-md shadow-emerald-200">
                   {userInitials}
 
                   <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
                 </div>
 
-                <div className="hidden min-w-0 text-left lg:block">
+                <div className="hidden min-w-0 text-left xl:block">
                   <p className="max-w-32 truncate text-sm font-bold text-slate-800">
                     {user?.name || "Client"}
                   </p>
@@ -489,7 +395,7 @@ const Navbar = ({ connected = false }) => {
                   </div>
 
                   <div className="p-2">
-                    {profileMenuItems.map((item) => {
+                    {authorizedProfileItems.map((item) => {
                       const active = isActive(item.path);
                       const Icon = item.icon;
 
@@ -540,114 +446,6 @@ const Navbar = ({ connected = false }) => {
               )}
             </div>
 
-            {/* Mobile menu: kept beside the profile control */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsMobileMenuOpen((current) => !current);
-                setIsProfileDropdownOpen(false);
-                setIsNotificationOpen(false);
-              }}
-              className={[
-                "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border shadow-sm",
-                "transition-all duration-200 xl:hidden",
-                isMobileMenuOpen
-                  ? "border-emerald-600 bg-emerald-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-600",
-              ].join(" ")}
-              aria-label={
-                isMobileMenuOpen
-                  ? "Close navigation menu"
-                  : "Open navigation menu"
-              }
-              aria-expanded={isMobileMenuOpen}
-              aria-controls="client-mobile-navigation"
-            >
-              {isMobileMenuOpen ? (
-                <FiX className="h-5 w-5" />
-              ) : (
-                <FiMenu className="h-5 w-5" />
-              )}
-            </button>
-          </div>
-
-          {/* Mobile navigation dropdown */}
-          {isMobileMenuOpen && (
-            <div id="client-mobile-navigation" className="absolute left-0 right-0 top-full z-50 pt-3 xl:hidden">
-              <div
-                className="max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain rounded-3xl border border-slate-200 bg-white p-3 shadow-2xl shadow-slate-300/40"
-                style={{ WebkitOverflowScrolling: "touch" }}
-              >
-                <div className="space-y-1">
-                  {visibleNavItems.map((item) => {
-                    const active = isActive(item.path);
-                    const Icon = item.icon;
-
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        className={[
-                          "flex items-center gap-3 rounded-2xl px-3 py-3",
-                          "text-sm font-semibold transition-colors duration-200",
-                          active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "text-slate-600 hover:bg-slate-50 hover:text-emerald-700",
-                        ].join(" ")}
-                      >
-                        <span
-                          className={[
-                            "flex h-10 w-10 items-center justify-center rounded-xl",
-                            active
-                              ? "bg-emerald-100 text-emerald-600"
-                              : "bg-slate-100 text-slate-500",
-                          ].join(" ")}
-                        >
-                          <Icon className="h-5 w-5" />
-                        </span>
-
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-
-                <div className="my-3 border-t border-slate-100" />
-
-                <div className="space-y-1">
-                  {profileMenuItems.map((item) => {
-                    const Icon = item.icon;
-
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-slate-600 transition-colors duration-200 hover:bg-slate-50 hover:text-emerald-700"
-                      >
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                          <Icon className="h-5 w-5" />
-                        </span>
-
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-semibold text-rose-600 transition-colors duration-200 hover:bg-rose-50"
-                  >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50">
-                      <FiLogOut className="h-5 w-5" />
-                    </span>
-
-                    <span>Log out</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </header>
